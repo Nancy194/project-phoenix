@@ -1,0 +1,125 @@
+"""OpenAI provider — normalizes OpenAI Chat Completions API into LLMResponse."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from openai import AsyncOpenAI, OpenAI
+
+from phoenix.llm.base import BaseProvider
+from phoenix.llm.types import (
+    LLMRequest,
+    LLMResponse,
+    Message,
+    ToolCall,
+    Usage,
+)
+
+
+class OpenAIProvider(BaseProvider):
+    """Provider for OpenAI-compatible APIs (OpenAI, Azure, DeepSeek, local proxies)."""
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str = "https://api.openai.com/v1",
+        default_model: str = "gpt-4o",
+    ) -> None:
+        super().__init__(api_key, base_url, default_model)
+        self._client = OpenAI(api_key=api_key, base_url=base_url)
+        self._async_client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def chat(self, request: LLMRequest) -> LLMResponse:
+        kwargs = self._build_request(request)
+        raw = self._client.chat.completions.create(**kwargs)
+        return self._build_response(raw)
+
+    async def achat(self, request: LLMRequest) -> LLMResponse:
+        kwargs = self._build_request(request)
+        raw = await self._async_client.chat.completions.create(**kwargs)
+        return self._build_response(raw)
+
+    # ------------------------------------------------------------------
+    # Normalization: Phoenix → OpenAI
+    # ------------------------------------------------------------------
+
+    def _build_request(self, request: LLMRequest) -> dict[str, Any]:
+        """Convert a canonical LLMRequest into OpenAI API kwargs."""
+        kwargs: dict[str, Any] = {
+            "model": self._resolve_model(request),
+            "messages": self._convert_messages(request.messages),
+            "temperature": request.temperature,
+            "max_tokens": request.max_tokens,
+        }
+        if request.tools:
+            kwargs["tools"] = [
+                {"type": "function", "function": t.model_dump()} for t in request.tools
+            ]
+        if request.stop:
+            kwargs["stop"] = request.stop
+        return kwargs
+
+    def _convert_messages(self, messages: list[Message]) -> list[dict[str, Any]]:
+        """Convert Phoenix Messages into OpenAI message dicts."""
+        result: list[dict[str, Any]] = []
+        for msg in messages:
+            d: dict[str, Any] = {"role": str(msg.role), "content": msg.content}
+            if msg.name:
+                d["name"] = msg.name
+            if msg.tool_calls:
+                d["tool_calls"] = [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.arguments, ensure_ascii=False),
+                        },
+                    }
+                    for tc in msg.tool_calls
+                ]
+            if msg.tool_call_id:
+                d["tool_call_id"] = msg.tool_call_id
+            result.append(d)
+        return result
+
+    # ------------------------------------------------------------------
+    # Normalization: OpenAI → Phoenix
+    # ------------------------------------------------------------------
+
+    def _build_response(self, raw: Any) -> LLMResponse:
+        """Convert an OpenAI ChatCompletion into a canonical LLMResponse."""
+        choice = raw.choices[0]
+        msg = choice.message
+
+        tool_calls: list[ToolCall] = []
+        if msg.tool_calls:
+            tool_calls = [
+                ToolCall(
+                    id=tc.id,
+                    name=tc.function.name,
+                    arguments=json.loads(tc.function.arguments),
+                )
+                for tc in msg.tool_calls
+            ]
+
+        usage = None
+        if raw.usage:
+            usage = Usage(
+                prompt_tokens=raw.usage.prompt_tokens,
+                completion_tokens=raw.usage.completion_tokens,
+                total_tokens=raw.usage.total_tokens,
+            )
+
+        return LLMResponse(
+            content=msg.content or "",
+            model=raw.model,
+            finish_reason=choice.finish_reason,
+            tool_calls=tool_calls,
+            usage=usage,
+        )

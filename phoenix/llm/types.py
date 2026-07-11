@@ -4,13 +4,13 @@ These types define the canonical interface between Phoenix and any LLM provider.
 Every provider's native types are normalized into these.
 """
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
-class Role(str, Enum):
+class Role(StrEnum):
     """Message role in a conversation."""
 
     SYSTEM = "system"
