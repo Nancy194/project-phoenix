@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import openai
 from openai import AsyncOpenAI, OpenAI
 
 from phoenix.llm.base import BaseProvider
@@ -25,8 +26,9 @@ class OpenAIProvider(BaseProvider):
         api_key: str,
         base_url: str = "https://api.openai.com/v1",
         default_model: str = "gpt-4o",
+        max_retries: int = 3,
     ) -> None:
-        super().__init__(api_key, base_url, default_model)
+        super().__init__(api_key, base_url, default_model, max_retries)
         self._client = OpenAI(api_key=api_key, base_url=base_url)
         self._async_client = AsyncOpenAI(api_key=api_key, base_url=base_url)
 
@@ -35,6 +37,9 @@ class OpenAIProvider(BaseProvider):
     # ------------------------------------------------------------------
 
     def chat(self, request: LLMRequest) -> LLMResponse:
+        return self._call_with_retry(lambda: self._do_chat(request))
+
+    def _do_chat(self, request: LLMRequest) -> LLMResponse:
         kwargs = self._build_request(request)
         raw = self._client.chat.completions.create(**kwargs)
         return self._build_response(raw)
@@ -43,6 +48,15 @@ class OpenAIProvider(BaseProvider):
         kwargs = self._build_request(request)
         raw = await self._async_client.chat.completions.create(**kwargs)
         return self._build_response(raw)
+
+    # ------------------------------------------------------------------
+    # Error classification
+    # ------------------------------------------------------------------
+
+    def _classify_error(self, error: Exception) -> str:
+        if isinstance(error, (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)):
+            return self.RETRYABLE
+        return self.FATAL
 
     # ------------------------------------------------------------------
     # Normalization: Phoenix → OpenAI

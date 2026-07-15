@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import anthropic as anthropic_sdk
 from anthropic import Anthropic, AsyncAnthropic
 
 from phoenix.llm.base import BaseProvider
@@ -34,8 +35,9 @@ class AnthropicProvider(BaseProvider):
         api_key: str,
         base_url: str = "https://api.anthropic.com",
         default_model: str = "claude-sonnet-4-6",
+        max_retries: int = 3,
     ) -> None:
-        super().__init__(api_key, base_url, default_model)
+        super().__init__(api_key, base_url, default_model, max_retries)
         self._client = Anthropic(api_key=api_key, base_url=base_url)
         self._async_client = AsyncAnthropic(api_key=api_key, base_url=base_url)
 
@@ -44,6 +46,9 @@ class AnthropicProvider(BaseProvider):
     # ------------------------------------------------------------------
 
     def chat(self, request: LLMRequest) -> LLMResponse:
+        return self._call_with_retry(lambda: self._do_chat(request))
+
+    def _do_chat(self, request: LLMRequest) -> LLMResponse:
         kwargs = self._build_request(request)
         raw = self._client.messages.create(**kwargs)
         return self._build_response(raw)
@@ -52,6 +57,15 @@ class AnthropicProvider(BaseProvider):
         kwargs = self._build_request(request)
         raw = await self._async_client.messages.create(**kwargs)
         return self._build_response(raw)
+
+    # ------------------------------------------------------------------
+    # Error classification
+    # ------------------------------------------------------------------
+
+    def _classify_error(self, error: Exception) -> str:
+        if isinstance(error, (anthropic_sdk.RateLimitError, anthropic_sdk.APITimeoutError, anthropic_sdk.APIConnectionError)):
+            return self.RETRYABLE
+        return self.FATAL
 
     # ------------------------------------------------------------------
     # Normalization: Phoenix → Anthropic

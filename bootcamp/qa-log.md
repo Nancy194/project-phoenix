@@ -167,24 +167,58 @@ A: 不需要背。教材列出 6 个差异的目的不是让你记住，是让�
 
 ---
 
-### 2-3. 回答问题验证
+### 2-4. Registry 与配置
 
-**Q: 为什么 Anthropic 的 `_convert_messages` 比 OpenAI 多出那些方法？**
+**Q: Registry 的 `getattr(settings, f"{prefix}_api_key")` 什么时候会炸？**
 
-用户的回答（摘要）：因为 Anthropic API 的输入输出字段结构与 OpenAI 不同，需要转换为定义的格式。
+A: 当 prefix 和 Settings 字段名不一致时，`AttributeError` 运行时才炸，mypy 检查不了字符串拼接。convention over configuration 的脆弱性：3-5 个 Provider 没问题，20 个时容易拼写出错。
 
-**评分：60 分。** 方向对，但太笼统。面官问的是"你能不能具体说出哪几个字段不同"。
+**Q: 加 DeepSeek（API 和 OpenAI 完全兼容）要改几个文件？**
 
-90 分回答：
-- System Prompt：Anthropic 是顶层参数，OpenAI 是 messages 里的一条 → `_extract_system()`
-- Tool 调用：Anthropic 用 content blocks 混合表示，OpenAI 用独立的 tool_calls 字段 → `_build_assistant_message()` 合并，`_build_response()` 拆分
-- Tool 结果：Anthropic 用 role="user"+tool_result block，OpenAI 用 role="tool"+tool_call_id → `_convert_single_message()` 做映射
-
-抽象回答（"字段结构不同"）= 背概念。具体回答（"System Prompt 是顶层参数还是消息"）= 证明你写代码时思考过。
+A: 改 2 个文件，**不需要新增 `.py`**。`settings.py` 加 3 个字段 + `registry.py` 加 2 行映射。因为 DeepSeek API 兼容，直接复用 `OpenAIProvider`——这是 4 个 Provider 问题里唯一不需要新文件的场景。
 
 ---
 
-### Day 2 进行中，摘要待 Day 结束汇总。
+### 2-5. 面试题回答
+
+**Q: 第 6 个 Provider 使用完全不同的范式，如何扩展？**
+
+用户的回答：选 B（新建抽象类），A 改动大破坏原有结构，C 有兼容性风险。
+
+**评分：75 分。** 方向正确。
+
+90 分补充：
+- **A 的真正问题**：不是"冗余"，是违反接口隔离原则——5 个已有 Provider 被迫实现它们不需要的方法
+- **C 应该先尝试**：如果 task+context 能自然映射到 system+user messages，统一接口比类型纯度更有价值
+- **决策顺序**：C（映射）→ B（新抽象类）→ 绝不选 A
+
+面试官要听的不是"A bad B good"，而是"什么条件下选哪个"。
+
+---
+
+### 2-6. 单元测试（Part 2 完成）
+
+36 个测试，2.95 秒跑完，0 网络依赖。
+
+核心技巧：
+- Mock 在 SDK 层（`patch.object(client.chat.completions, "create")`），不是 HTTP 层
+- 转换方法是纯函数，不需要 mock
+- `MagicMock` 构造假 SDK 返回值，比写 FakeResponse 类更务实
+- 每个 Provider 只写**一个**集成测试验证全链路
+
+---
+
+### Day 2 关键收获
+
+| # | 要点 |
+|---|------|
+| 1 | Anthropic 的 6 个 API 差异证明了归一化设计——Provider 越不同，统一接口的价值越大 |
+| 2 | 不需要背 API 差异细节，需要理解"差异被关在 `_build_request` 和 `_build_response` 里" |
+| 3 | Provider Registry = 工厂模式——调用方不 import 具体类，只通过名字获取 Provider |
+| 4 | `getattr` 动态读配置 = 简洁但脆弱——convention 要配测试保证字段名一致 |
+| 5 | 加兼容 API（DeepSeek/Azure）不需要新文件，只改配置和注册表 |
+| 6 | Mock SDK 层（不 Mock HTTP 层）——只测自己的转换逻辑，不测别人的 SDK |
+| 7 | 36 个测试覆盖了 6 个文件的全部转换路径和边界条件 |
 
 ---
 

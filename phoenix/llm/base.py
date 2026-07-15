@@ -1,33 +1,42 @@
 """Abstract base class for all LLM providers.
 
-Every provider (OpenAI, Anthropic, Ollama, etc.) must implement this interface.
-The base class handles model resolution; subclasses handle provider-specific
-serialization and API calls.
+Provides:
+- Contract: chat() / achat() — what every provider must implement
+- Shared logic: model resolution, retry with exponential backoff
 """
 
 from __future__ import annotations
 
+import logging
+import time
 from abc import ABC, abstractmethod
+from typing import Callable
 
 from phoenix.llm.types import LLMRequest, LLMResponse
 
+logger = logging.getLogger(__name__)
+
 
 class BaseProvider(ABC):
-    """Abstract LLM provider.
+    """Abstract LLM provider with built-in retry support."""
 
-    Subclasses must implement:
-        _build_request()  — convert LLMRequest into provider-native format
-        _send()           — call the provider API
-        _build_response() — convert provider-native response into LLMResponse
-    """
+    RETRYABLE = "retryable"
+    FATAL = "fatal"
 
-    def __init__(self, api_key: str, base_url: str, default_model: str) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str,
+        default_model: str,
+        max_retries: int = 3,
+    ) -> None:
         self.api_key = api_key
         self.base_url = base_url
         self.default_model = default_model
+        self.max_retries = max_retries
 
     # ------------------------------------------------------------------
-    # Public API — the only methods callers should use
+    # Public API
     # ------------------------------------------------------------------
 
     @abstractmethod
@@ -45,3 +54,52 @@ class BaseProvider(ABC):
     def _resolve_model(self, request: LLMRequest) -> str:
         """Use request.model if set, otherwise fall back to provider default."""
         return request.model or self.default_model
+
+    # ------------------------------------------------------------------
+    # Retry
+    # ------------------------------------------------------------------
+
+    def _classify_error(self, error: Exception) -> str:
+        """Map a provider SDK exception to RETRYABLE or FATAL.
+
+        Subclasses override this to handle their provider's exception types.
+        Default: all errors are FATAL (fail immediately).
+        """
+        return self.FATAL
+
+    def _call_with_retry(self, fn: Callable[[], LLMResponse]) -> LLMResponse:
+        """Call fn, retrying RETRYABLE errors with exponential backoff.
+
+        Args:
+            fn: A callable that performs the API call and returns LLMResponse.
+
+        Returns:
+            LLMResponse if successful.
+
+        Raises:
+            The last error if all retries are exhausted.
+        """
+        last_error: Exception | None = None
+
+        for attempt in range(self.max_retries):
+            try:
+                return fn()
+            except Exception as exc:
+                last_error = exc
+                classification = self._classify_error(exc)
+
+                if classification == self.FATAL or attempt == self.max_retries - 1:
+                    raise
+
+                wait = 2**attempt  # 1s, 2s, 4s, ...
+                logger.warning(
+                    "Retry %d/%d after %.1fs: %s",
+                    attempt + 1,
+                    self.max_retries,
+                    wait,
+                    exc,
+                )
+                time.sleep(wait)
+
+        # Should not reach here, but pyright needs it
+        raise last_error  # type: ignore[misc]
