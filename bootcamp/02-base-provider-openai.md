@@ -1,4 +1,4 @@
-# Week 1 Day 1 Part 2: Base Provider 抽象类 + OpenAI Provider
+# 02: BaseProvider 抽象类与 OpenAI Provider
 
 ---
 
@@ -337,7 +337,7 @@ implement _build_request and _build_response."
 
 ---
 
-*Part 2 结束。Day 1 完成。下次从 Week 1 Day 2 Part 1 开始（Anthropic Provider + Provider Registry）。*
+*02 结束。下次进入 03-anthropic-registry（Anthropic Provider + Provider Registry）。*
 
 ---
 

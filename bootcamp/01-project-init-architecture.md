@@ -1,4 +1,4 @@
-# Week 1 Day 1 Part 1: Project Phoenix 启动 & 核心架构
+# 01: 项目初始化与核心架构
 
 ---
 
@@ -355,4 +355,4 @@ All subsequent provider implementations will normalize into these types."
 
 ---
 
-*Part 1 结束。确认完成后，回复"继续"进入 Part 2。*
+*01 结束。确认完成后，回复"继续"进入 02-base-provider-openai。*

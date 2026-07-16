@@ -1,4 +1,4 @@
-# Week 1 Day 2 Part 1: Anthropic Provider + Provider Registry
+# 03: Anthropic Provider 与 Provider Registry
 
 ---
 
@@ -313,4 +313,4 @@ Now providers can be switched in one line:
 
 ---
 
-*Part 1 结束。Part 2 是单元测试专题——Mock OpenAI/Anthropic，覆盖所有转换逻辑。*
+*03 结束。04-unit-testing 是单元测试专题——Mock OpenAI/Anthropic，覆盖所有转换逻辑。*

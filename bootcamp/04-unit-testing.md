@@ -1,4 +1,4 @@
-# Week 1 Day 2 Part 2: Provider 单元测试专题
+# 04: Provider 单元测试专题
 
 ---
 
@@ -270,4 +270,4 @@ git commit -m "test: add unit tests for providers and registry
 
 ---
 
-*Day 2 完成。下次从 Week 1 Day 3 开始（Token 管理 + 错误处理 + 重试）。*
+*04 结束。下次进入 05-error-retry（错误处理 + 重试）。*
