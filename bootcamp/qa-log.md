@@ -140,8 +140,6 @@ A: 集中在 Day 2 Part 2（Provider 单元测试专题）。等 Anthropic 加�
 
 ---
 
----
-
 ## Day 2 — 2026-07-11 ~ 2026-07-12（Week 1 / Part 3）
 
 **学习内容：** Anthropic Provider + Provider Registry
@@ -221,6 +219,102 @@ A: 改 2 个文件，**不需要新增 `.py`**。`settings.py` 加 3 个字段 +
 | 7 | 36 个测试覆盖了 6 个文件的全部转换路径和边界条件 |
 
 ---
+
+## Day 3 — 2026-07-15 ~ 2026-07-16（05 错误处理 & 06 Token 成本）
+
+**学习内容：** 错误分类 + 指数退避重试 + Token 成本追踪 + Rate Limiter 设计
+
+---
+
+### 3-1. 测试概念
+
+**Q: Smoke / Regression / Eval 是什么？**
+
+A:
+- **Smoke（冒烟测试）：** 每天跑一次，只问"还活着吗？" 2 个请求验证 API 能通
+- **Regression（回归测试）：** 修过的 bug 不能再被搞坏。每修一个 bug 写一条 test，CI 里永久跑
+- **Eval（评估测试）：** AI 没有"正确答案"，只能打分。用更强大的 LLM 当裁判给另一个 LLM 的回复评分
+
+**Q: Eval 怎么判断质量好不好？**
+
+A: 四种方式：
+1. 规则检查（太短/脏话/拒绝回答 → 直接 0 分）
+2. 参考答案对比（文本相似度算法）
+3. LLM 当裁判（用 GPT-4o 给其他 LLM 的输出打分，企业最主流）
+4. 人工评分（只做一次，校准用）
+
+**Q: 单元测试在企业里是开发写还是 QA 写？**
+
+A: 跟语言无关（Java/Python 都一样），跟职责有关。单元测试=开发写，集成/E2E=QA(SDET)写。AI QA Engineer 额外写 Smoke/Eval/Regression。
+
+---
+
+### 3-2. Python 基础
+
+**Q: `def provider() -> OpenAIProvider:` 这个 `->` 是什么意思？**
+
+A: 返回类型标注。运行时不影响执行，但 IDE 根据它做自动补全、mypy 做静态检查。
+
+**Q: `@patch` 装饰器是 Python 自带的吗？**
+
+A: 是的，来自 `unittest.mock`（Python 3.3+ 标准库）。`patch` 和 `MagicMock` 都是标准库的。
+
+**Q: `@patch("time.sleep", return_value=None)` 做了什么？**
+
+A: 雇替身演员把 `time.sleep` 替换成空函数（no-op）。不真睡，但记录被调了几次、传了什么参数。测试结束自动恢复。
+
+---
+
+### 3-3. 面试题回答
+
+**Q: 多租户 SaaS 中一个租户打满 Rate Limit 影响所有租户，怎么隔离？**
+
+用户的回答：在基类新增 flag 参数标记租户是否被限。
+
+**评分：方向对，但方案有问题。**
+- flag 是 0/1 开关太粗暴，表达不了不同租户不同配额
+- Provider 不该知道租户的存在（职责越界）
+- 计数存在哪？（全局变量多线程乱，Provider 实例做不到 per-tenant）
+
+**正确答案：** RateLimiter 是独立层，放在 Provider 外面。每个租户一个 Token Bucket。
+
+**Q: 怎么监控哪个租户在被限？**
+
+A: 在 `acquire()` 里埋两个点——被限时 logger.warning，用量超 80% 时预警。生产环境用 Prometheus counter + Grafana 柱状图。
+
+---
+
+### 3-4. Token Bucket 算法
+
+**Q: Token Bucket 怎么实现？**
+
+A: 一桶水底上有洞。`rate`（每秒加水速度）、`capacity`（桶容量上限）、`tokens`（当前水量）。`acquire()` = `_refill()`（先加水）+ 判断够不够。不是"每分钟重置"，是"每秒平滑加"——避免了固定窗口的突发问题。
+
+**Q: 调用方式？**
+
+A: `limiter.acquire("acme-corp")` — 一行。所有租户共用一个 limiter，但 tenant_id 不同 → 查不同的桶。
+
+---
+
+### 3-5. 文件管理
+
+**Q: 课程文件改为序号命名。**
+
+A: 已执行。`week-01-day-XX-part-XX.md` → `01-xxx.md` ~ `06-xxx.md`，qa-log.md 不动。
+
+---
+
+### Day 3 关键收获
+
+| # | 要点 |
+|---|------|
+| 1 | Retry 在基类、分类在子类——模板方法模式。加 Provider 只需 5 行 `_classify_error` |
+| 2 | 指数退避 1s→2s→4s——比固定间隔更能让 Rate Limit 自然衰减 |
+| 3 | `calculate_cost` 是纯函数——输入 Usage+model，输出金额。不放 LLMResponse 里 |
+| 4 | 定价表硬编码是对的——没有"get pricing"API，手动维护一年 2-3 次 |
+| 5 | Token Bucket > Fixed Window：平滑限流，防止突发打爆 |
+| 6 | RateLimiter 放在 Provider 外面——租户隔离不应侵入 Provider 层 |
+| 7 | 59 个测试，3 秒跑完——覆盖转换、重试、成本三个维度 |
 
 
 *以上内容会在每天结束时自动汇总。*
