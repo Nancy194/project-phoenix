@@ -14,9 +14,11 @@ Usage:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from phoenix.llm.cost import CostTracker
 from phoenix.llm.registry import create_provider
-from phoenix.llm.types import LLMRequest, LLMResponse, Message, Role
+from phoenix.llm.types import LLMRequest, LLMResponse, Message, Role, StreamChunk
 
 
 class LLM:
@@ -56,6 +58,22 @@ class LLM:
             self._tracker.record(response.model, response.usage)
 
         return response
+
+    def chat_stream(self, prompt: str | LLMRequest) -> Iterator[StreamChunk]:
+        """Send a prompt and yield response chunks as they arrive.
+
+        Usage:
+            for chunk in llm.chat_stream("Tell me a story"):
+                print(chunk.content, end="", flush=True)
+        """
+        if isinstance(prompt, str):
+            request = LLMRequest(
+                messages=[Message(role=Role.USER, content=prompt)]
+            )
+        else:
+            request = prompt
+
+        yield from self._provider.chat_stream(request)
 
     @property
     def total_cost(self) -> float:

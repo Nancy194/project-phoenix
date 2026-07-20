@@ -80,3 +80,16 @@ class LLMRequest(BaseModel):
     max_tokens: int = 4096
     tools: list[ToolDefinition] | None = None
     stop: list[str] | None = None
+
+
+class StreamChunk(BaseModel):
+    """A single chunk from a streaming LLM response.
+
+    Unlike LLMResponse (which is a complete response), StreamChunk
+    carries a delta — the new text since the previous chunk.
+    """
+
+    content: str = ""
+    finish_reason: str | None = None
+    model: str = ""
+    usage: Usage | None = None

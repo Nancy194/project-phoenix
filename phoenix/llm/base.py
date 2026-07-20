@@ -10,9 +10,10 @@ from __future__ import annotations
 import logging
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from typing import Callable
 
-from phoenix.llm.types import LLMRequest, LLMResponse
+from phoenix.llm.types import LLMRequest, LLMResponse, StreamChunk
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,10 @@ class BaseProvider(ABC):
     @abstractmethod
     async def achat(self, request: LLMRequest) -> LLMResponse:
         """Send a request asynchronously."""
+
+    @abstractmethod
+    def chat_stream(self, request: LLMRequest) -> Iterator[StreamChunk]:
+        """Send a request and yield response chunks as they arrive."""
 
     # ------------------------------------------------------------------
     # Shared helpers

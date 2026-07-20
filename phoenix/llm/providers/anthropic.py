@@ -11,6 +11,7 @@ Key differences from OpenAI that this provider handles:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 import anthropic as anthropic_sdk
@@ -22,6 +23,7 @@ from phoenix.llm.types import (
     LLMResponse,
     Message,
     Role,
+    StreamChunk,
     ToolCall,
     Usage,
 )
@@ -57,6 +59,25 @@ class AnthropicProvider(BaseProvider):
         kwargs = self._build_request(request)
         raw = await self._async_client.messages.create(**kwargs)
         return self._build_response(raw)
+
+    def chat_stream(self, request: LLMRequest) -> Iterator[StreamChunk]:
+        kwargs = self._build_request(request)
+        kwargs["stream"] = True
+
+        with self._client.messages.stream(**kwargs) as stream:
+            model = ""
+            for event in stream:
+                if event.type == "content_block_delta":
+                    model = stream.current_message_snapshot.model or model
+                    yield StreamChunk(
+                        content=event.delta.text,
+                        model=model,
+                    )
+                elif event.type == "message_stop":
+                    yield StreamChunk(
+                        finish_reason=stream.current_message_snapshot.stop_reason,
+                        model=model,
+                    )
 
     # ------------------------------------------------------------------
     # Error classification

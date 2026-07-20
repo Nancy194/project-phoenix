@@ -316,5 +316,103 @@ A: 已执行。`week-01-day-XX-part-XX.md` → `01-xxx.md` ~ `06-xxx.md`，qa-lo
 | 6 | RateLimiter 放在 Provider 外面——租户隔离不应侵入 Provider 层 |
 | 7 | 59 个测试，3 秒跑完——覆盖转换、重试、成本三个维度 |
 
+---
+
+## Day 4 — 2026-07-16 ~ 2026-07-20（06 Token 成本 & 07 LLM Facade）
+
+**学习内容：** Token 估算、成本定价、LLM Facade、Demo、DeepSeek 接入
+
+---
+
+### 4-1. Token 估算
+
+**Q: `estimate_tokens` 怎么保证准确？**
+
+A: 保证不了。不同模型用不同 tokenizer（GPT 有 tiktoken，Claude 和 DeepSeek 没公开）。用途不是精确计费，是**调用前预算**（会不会超 context window）。测试也只验证范围，不验证精确值。
+
+**Q: 为什么每次都有精确的 usage 还要预估？**
+
+A: 单次调用场景几乎没有意义。两个真正用途：
+1. 防止 prompt 超 context window（调 API 前检查）
+2. 批处理前预估总成本（Week 3 RAG：10000 个文档 embedding 要花多少钱？不用真跑 10000 次）
+
+**Q: `estimate_tokens` 估算的是输入的 token 还是输出的？**
+
+A: 只能算输入（prompt 在你手里）。输出在调用前不存在，无法估算。调完 API 后直接用 `usage.completion_tokens` 精确值。
+
+---
+
+### 4-2. 成本定价
+
+**Q: 为什么输入和输出定价不同？最贵谁来买单？**
+
+A: 两者叠加计费，不是选其一。输出比输入贵 4-10 倍——因为输出 token 是逐个**生成**出来的（每次跑完整神经网络），输入 token 只是被**读**一遍。同一个调用：输入 $0.003 + 输出 $0.004 = 总价 $0.007。
+
+**Q: 简约的 prompt 是不是便宜些？专业长 prompt 很费钱？**
+
+A: 两个都对。长 system prompt 一天 10000 次调用，一个月差 $135。优化策略：砍废话、用英文写 system prompt（更省 token）、限制 max_tokens、非关键任务用便宜模型、OpenAI 自动缓存重复 system prompt 半价。
+
+**Q: 企业怎么统计成本？用平均值不精确吧？**
+
+A: 实际结算不用平均值——每次调用的 usage 精确记录到数据库，月底 SUM 一下，精确到分。平均值只用于**预估未来切换模型**的成本。99% 的企业全量记录每次调用，规模极大时才采样。
+
+**Q: 全存的话，是不是可以精确计算切换到其他模型的成本？**
+
+A: 输入成本可以（prompt 不变），输出成本只能估（GPT-4o 输出 400 token 不意味着 Claude 也输出 400）。企业标准流程：shadow traffic（1-5% 流量跑 Claude）→ 拿到真实 output 分布 → 算精确成本 → 全量切换。不做一次性全切。
+
+---
+
+### 4-3. DeepSeek 接入
+
+**Q: 手动添加 DeepSeek，检查有没有遗漏。**
+
+A: 发现 3 个问题：
+1. `default_provider` = `"deepseek-v4-pro"` 但 registry key 是 `"deepseek"` → `create_provider()` 不传参会报 KeyError
+2. `deepseek_base_url` 尾部斜杠导致 URL 拼接双斜杠
+3. cost.py 定价表用的 model 名（`deepseek-chat`）和 API 返回的 model 名（`deepseek-v4-pro`）不一致 → 成本静默返回 None
+
+三个问题用户均已自行修复。
+
+---
+
+### 4-4. Python 语法
+
+**Q: `f"{name:>10}"` 和 `f"{'':>10}"` 是什么意思？**
+
+A: 格式化对齐。`:>10` = 右对齐占 10 位，`:.6f` = 浮点 6 位小数。纯视觉效果，不影响逻辑。
+
+**Q: `len(sys.argv)` 是什么？**
+
+A: `sys.argv` 是命令行参数列表。`python demo.py 1` → `sys.argv = ["demo.py", "1"]`。`len(sys.argv) > 1` 判断用户是否传了额外参数。
+
+---
+
+### 4-5. 面试题回答
+
+**Q: LLM API 设计：函数 vs 类实例。**
+
+用户的回答：B 可以自由切换模型，A 做不到。
+
+**评分：60 分。** 方向对，但缺了几个维度。
+
+补充：
+- **实例 = 作用域。** 一个 `LLM` 对象 = 独立 Provider + 独立 CostTracker。A 方案需要全局状态
+- **多 Provider 并行。** `openai_llm` 和 `claude_llm` 两个实例同时存在互不干扰
+- **成本隔离。** A/B 测试时各自累加成本，月底一目了然
+- **可测试性。** 测试可以 new 一个用 fake key 的实例
+
+---
+
+### Day 4 关键收获
+
+| # | 要点 |
+|---|------|
+| 1 | Token 估算不追求精确——防止超 context window 和批处理预估成本 |
+| 2 | 输入和输出 token 同时计费，输出比输入贵 4-10 倍 |
+| 3 | 企业的成本统计是精确累加每次 usage，不是平均值估算 |
+| 4 | 切换模型的精确成本需要先跑 shadow traffic，不能纯靠历史数据推算 |
+| 5 | Facade 模式 = 把 Provider、Retry、Cost 三层塞进一个对象 |
+| 6 | `from phoenix import LLM` → `llm.chat("hello")` — Week 1 毕业 |
+
 
 *以上内容会在每天结束时自动汇总。*

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 
 import openai
@@ -13,6 +14,7 @@ from phoenix.llm.types import (
     LLMRequest,
     LLMResponse,
     Message,
+    StreamChunk,
     ToolCall,
     Usage,
 )
@@ -48,6 +50,25 @@ class OpenAIProvider(BaseProvider):
         kwargs = self._build_request(request)
         raw = await self._async_client.chat.completions.create(**kwargs)
         return self._build_response(raw)
+
+    def chat_stream(self, request: LLMRequest) -> Iterator[StreamChunk]:
+        kwargs = self._build_request(request)
+        kwargs["stream"] = True
+        stream = self._client.chat.completions.create(**kwargs)
+
+        model = ""
+        for event in stream:
+            if not event.choices:
+                continue
+            delta = event.choices[0].delta
+            model = event.model or model
+
+            yield StreamChunk(
+                content=delta.content or "",
+                finish_reason=event.choices[0].finish_reason,
+                model=model,
+                usage=None,
+            )
 
     # ------------------------------------------------------------------
     # Error classification
