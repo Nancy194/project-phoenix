@@ -29,7 +29,11 @@ class Settings(BaseSettings):
 
     # -- General --
     log_level: str = "INFO"
-    default_provider: str = "openai"
+    default_provider: str = "deepseek"
 
+    # -- deepseek --
+    deepseek_api_key: str = "sk-684c39ce58424d9c8a3393b69efa5aba"
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_default_model: str = "deepseek-v4-pro"
 
 settings = Settings()

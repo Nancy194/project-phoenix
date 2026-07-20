@@ -19,12 +19,14 @@ from phoenix.llm.providers.openai import OpenAIProvider
 _providers: dict[str, type[BaseProvider]] = {
     "openai": OpenAIProvider,
     "anthropic": AnthropicProvider,
+    "deepseek": OpenAIProvider
 }
 
 # Mapping from provider name to settings attribute prefix.
 _SETTINGS_PREFIX: dict[str, str] = {
     "openai": "openai",
     "anthropic": "anthropic",
+    "deepseek":"deepseek"
 }
 
 

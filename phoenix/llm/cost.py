@@ -29,6 +29,7 @@ _PRICING: dict[str, dict[str, float]] = {
     # DeepSeek
     "deepseek-chat": {"input": 0.14, "output": 0.28},
     "deepseek-reasoner": {"input": 0.55, "output": 2.19},
+    "deepseek-v4-pro": {"input": 0.14, "output": 0.28}
 }
 
 
