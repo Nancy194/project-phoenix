@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import openai
@@ -47,6 +47,9 @@ class OpenAIProvider(BaseProvider):
         return self._build_response(raw)
 
     async def achat(self, request: LLMRequest) -> LLMResponse:
+        return await self._acall_with_retry(lambda: self._do_achat(request))
+
+    async def _do_achat(self, request: LLMRequest) -> LLMResponse:
         kwargs = self._build_request(request)
         raw = await self._async_client.chat.completions.create(**kwargs)
         return self._build_response(raw)
@@ -58,6 +61,25 @@ class OpenAIProvider(BaseProvider):
 
         model = ""
         for event in stream:
+            if not event.choices:
+                continue
+            delta = event.choices[0].delta
+            model = event.model or model
+
+            yield StreamChunk(
+                content=delta.content or "",
+                finish_reason=event.choices[0].finish_reason,
+                model=model,
+                usage=None,
+            )
+
+    async def achat_stream(self, request: LLMRequest) -> AsyncIterator[StreamChunk]:
+        kwargs = self._build_request(request)
+        kwargs["stream"] = True
+        stream = await self._async_client.chat.completions.create(**kwargs)
+
+        model = ""
+        async for event in stream:
             if not event.choices:
                 continue
             delta = event.choices[0].delta

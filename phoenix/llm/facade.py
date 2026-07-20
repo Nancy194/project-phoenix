@@ -14,7 +14,7 @@ Usage:
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 from phoenix.llm.cost import CostTracker
 from phoenix.llm.registry import create_provider
@@ -74,6 +74,34 @@ class LLM:
             request = prompt
 
         yield from self._provider.chat_stream(request)
+
+    async def achat(self, prompt: str | LLMRequest) -> LLMResponse:
+        """Async version of chat()."""
+        if isinstance(prompt, str):
+            request = LLMRequest(
+                messages=[Message(role=Role.USER, content=prompt)]
+            )
+        else:
+            request = prompt
+
+        response = await self._provider.achat(request)
+
+        if response.usage:
+            self._tracker.record(response.model, response.usage)
+
+        return response
+
+    async def achat_stream(self, prompt: str | LLMRequest) -> AsyncIterator[StreamChunk]:
+        """Async version of chat_stream()."""
+        if isinstance(prompt, str):
+            request = LLMRequest(
+                messages=[Message(role=Role.USER, content=prompt)]
+            )
+        else:
+            request = prompt
+
+        async for chunk in self._provider.achat_stream(request):
+            yield chunk
 
     @property
     def total_cost(self) -> float:
