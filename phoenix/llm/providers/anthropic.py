@@ -18,6 +18,13 @@ import anthropic as anthropic_sdk
 from anthropic import Anthropic, AsyncAnthropic
 
 from phoenix.llm.base import BaseProvider
+from phoenix.llm.errors import (
+    ProviderAuthError,
+    ProviderConnectionError,
+    ProviderError,
+    ProviderRateLimitError,
+    ProviderTimeoutError,
+)
 from phoenix.llm.types import (
     LLMRequest,
     LLMResponse,
@@ -102,13 +109,26 @@ class AnthropicProvider(BaseProvider):
                     )
 
     # ------------------------------------------------------------------
-    # Error classification
+    # Error handling
     # ------------------------------------------------------------------
 
     def _classify_error(self, error: Exception) -> str:
         if isinstance(error, (anthropic_sdk.RateLimitError, anthropic_sdk.APITimeoutError, anthropic_sdk.APIConnectionError)):
             return self.RETRYABLE
         return self.FATAL
+
+    def _wrap_error(self, error: Exception) -> ProviderError:
+        """Convert an SDK exception into a provider-agnostic PhoenixError."""
+        mapping: list[tuple[type[Exception], type[ProviderError]]] = [
+            (anthropic_sdk.RateLimitError, ProviderRateLimitError),
+            (anthropic_sdk.AuthenticationError, ProviderAuthError),
+            (anthropic_sdk.APITimeoutError, ProviderTimeoutError),
+            (anthropic_sdk.APIConnectionError, ProviderConnectionError),
+        ]
+        for sdk_type, phoenix_type in mapping:
+            if isinstance(error, sdk_type):
+                return phoenix_type(str(error), provider="anthropic")
+        return ProviderError(str(error), provider="anthropic")
 
     # ------------------------------------------------------------------
     # Normalization: Phoenix → Anthropic

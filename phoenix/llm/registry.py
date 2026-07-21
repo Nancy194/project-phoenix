@@ -53,6 +53,7 @@ def create_provider(name: str | None = None) -> BaseProvider:
         api_key=getattr(settings, f"{prefix}_api_key"),
         base_url=getattr(settings, f"{prefix}_base_url"),
         default_model=getattr(settings, f"{prefix}_default_model"),
+        max_retries=settings.llm_max_retries,
     )
 
 

@@ -10,6 +10,13 @@ import openai
 from openai import AsyncOpenAI, OpenAI
 
 from phoenix.llm.base import BaseProvider
+from phoenix.llm.errors import (
+    ProviderAuthError,
+    ProviderConnectionError,
+    ProviderError,
+    ProviderRateLimitError,
+    ProviderTimeoutError,
+)
 from phoenix.llm.types import (
     LLMRequest,
     LLMResponse,
@@ -93,13 +100,26 @@ class OpenAIProvider(BaseProvider):
             )
 
     # ------------------------------------------------------------------
-    # Error classification
+    # Error handling
     # ------------------------------------------------------------------
 
     def _classify_error(self, error: Exception) -> str:
         if isinstance(error, (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)):
             return self.RETRYABLE
         return self.FATAL
+
+    def _wrap_error(self, error: Exception) -> ProviderError:
+        """Convert an SDK exception into a provider-agnostic PhoenixError."""
+        mapping: list[tuple[type[Exception], type[ProviderError]]] = [
+            (openai.RateLimitError, ProviderRateLimitError),
+            (openai.AuthenticationError, ProviderAuthError),
+            (openai.APITimeoutError, ProviderTimeoutError),
+            (openai.APIConnectionError, ProviderConnectionError),
+        ]
+        for sdk_type, phoenix_type in mapping:
+            if isinstance(error, sdk_type):
+                return phoenix_type(str(error), provider="openai")
+        return ProviderError(str(error), provider="openai")
 
     # ------------------------------------------------------------------
     # Normalization: Phoenix → OpenAI

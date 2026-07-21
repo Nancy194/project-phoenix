@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # -- General --
     log_level: str = "INFO"
     default_provider: str = "deepseek"
+    llm_max_retries: int = 3
 
     # -- deepseek --
     deepseek_api_key: str = "sk-684c39ce58424d9c8a3393b69efa5aba"

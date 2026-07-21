@@ -415,4 +415,105 @@ A: `sys.argv` 是命令行参数列表。`python demo.py 1` → `sys.argv = ["de
 | 6 | `from phoenix import LLM` → `llm.chat("hello")` — Week 1 毕业 |
 
 
+---
+
+## Day 5 — 2026-07-18 ~ 2026-07-20（08 Streaming & 09 Async & 10 异常统一）
+
+**学习内容：** 流式输出、异步改造、FastAPI、异常统一、Week 2 收尾
+
+---
+
+### 5-1. Streaming（08）
+
+**Q: delta 是什么，是 Python 定义的一种类型吗？**
+
+A: 不是。就是英文"增量"的意思。`StreamChunk.content` 是 delta——每次只带新增的文字片段，不是累积全文。OpenAI SDK 叫 `delta.content`，Anthropic SDK 叫 `delta.text`，Phoenix 统一成 `content`。
+
+**Q: 记住 Anthropic 的 `content_block_delta` 和 `message_stop` 这些细节吗？**
+
+A: 不需要。理解模式即可：所有流式 API 只有两种事件——"文字来了"和"结束了"。具体字段名写代码时看一眼 SDK 文档就行。
+
+**Q: Tool Calling 是干什么的？**
+
+A: 让 LLM 能调用你的函数。LLM 不执行——它只说"我想调 X，参数是 Y"。你的代码负责执行并返回结果。Agent（Week 5-6）就是 Tool Calling 的升级版。用户表示先记着这个概念，到 Week 5 实战时再理解。
+
+---
+
+### 5-2. Async（09）
+
+**Q: 同步调用和异步调用分别出现在哪些场景？**
+
+A:
+- **Sync 够用：** CLI 脚本、Jupyter、后台批处理、demo.py
+- **必须 Async：** Web 服务器（FastAPI）、Slack Bot、同时调多个工具（Agent）
+
+一句话：只有一个用户没有并发 → Sync。同时服务多个用户或多个请求 → Async。
+
+**Q: FastAPI 是什么？**
+
+A: Python 最流行的异步 Web 框架。和你测试的 Flask/Django 接口对调用方完全一样（都是 HTTP JSON），区别在后端：FastAPI 原生支持 async/await，单线程同时处理多个请求；自带 Pydantic 校验、自动生成 Swagger 文档、WebSocket 支持。
+
+**Q: FastAPI 除了 await，还有什么不同？**
+
+A:
+1. Pydantic 自动校验请求参数（你之前测的手写 if/else 校验代码，FastAPI 里声明类型就够了）
+2. 路由用 `@app.post()` 而不是 `@app.route(methods=["POST"])`
+3. 返回值自动序列化 + 自动生成 API 文档（`/docs`）
+4. 依赖注入（`Depends()`），Flask 没有
+
+**Q: 异步方法将来会在 Project Phoenix 什么场景用到？**
+
+A: 两个场景：
+1. Agent 同时调多个工具（`asyncio.gather` 并发 5 个请求）
+2. FastAPI 服务把 `llm.achat()` 暴露为在线 API（Week 9）
+
+---
+
+### 5-3. 异常统一（10）
+
+无新增提问，内容在 08-09 过程中已通过代码覆盖。
+
+---
+
+### 5-4. 面试题回答
+
+**Q: 能不能只用 Streaming 不用非流式 API？**
+
+用户的回答：如果不考虑成本统计和重试逻辑，可以；否则不行。
+
+**评分：50 分。** 方向对但漏了三个关键维度。
+
+补充：
+1. **Streaming 拿不到 usage**——最后一个 chunk 才可能有 token 统计，且不是所有 Provider 都支持
+2. **Tool Calling 没法流式处理**——LLM 返回半个 JSON 工具参数没法执行
+3. **错误处理位置不同**——流式失败时用户已经看到半句话，无法撤回
+
+| 场景 | 用哪个 |
+|------|--------|
+| 聊天 UI | Streaming（首字延迟低） |
+| 后台批处理 | chat()（延迟更低 + 有 usage） |
+| Tool Calling | chat()（需要完整参数） |
+| 长文本生成 | Streaming（用户不用等） |
+
+**Q: API 设计：函数 vs 类实例。**
+
+用户的回答：B 可以自由切换模型。
+
+**评分：60 分。** 补充要点见 Day 4 记录。
+
+---
+
+### Day 5 关键收获
+
+| # | 要点 |
+|---|------|
+| 1 | StreamChunk.content 是 delta（增量），不是累积——调用方自己拼接 |
+| 2 | 所有流式 API 只有"文字来了"和"结束了"两种事件——OpenAI 用字段区分，Anthropic 用 type 区分 |
+| 3 | sync→async 只需改两处：`time.sleep`→`asyncio.sleep`、`for`→`async for` |
+| 4 | FastAPI 和 Flask 的 API 对调用方完全一样——区别在后端能并发处理多个请求 |
+| 5 | `_classify_error` 用于 retry 判断，`_wrap_error` 用于异常类型统一——两个方法职责不同 |
+| 6 | max_retries 从 settings 读取 → 改一行 `.env` 所有 Provider 生效 |
+| 7 | Week 1-2 完成：4 种调用方式（sync/async × 单次/流式）+ 63 个测试 |
+
+
 *以上内容会在每天结束时自动汇总。*
