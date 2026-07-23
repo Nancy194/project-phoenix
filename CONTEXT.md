@@ -52,6 +52,14 @@ examples/
 └── demo.py                      # 5 个可运行 Demo
 ```
 
+## 用户目标
+
+**目标岗位：AI QA Engineer / AI SDET（欧美外企）**
+- 12 年 QA 经验 + Python/pytest 自动化
+- 不做 AI 工程师（不训练模型、不写 CUDA）
+- 做 AI 测试专家（评估 LLM 输出、测试 RAG 质量、验证 Agent 行为）
+- 差异化竞争力：传统测试方法论 + 理解 AI 系统内部机制
+
 ## 当前进度
 
 ```
@@ -69,14 +77,32 @@ Week 2 (完成)
 09  Async 异步改造                         ✅
 10  SDK 异常统一 + 配置化 Retry            ✅
 
-Week 3 (进行中)
+Week 3 (完成)
 11  Embedding (文本 → 向量)               ✅
 12  Chunking (文本切分)                    ✅
-13  Vector Store (向量存储 + 相似搜索)     ← 下一步
-14  RAG Pipeline (检索 → 增强 → 生成)
+13  Vector Store (向量存储 + 相似搜索)     ✅
+14  RAG Pipeline (检索 → 增强 → 生成)     ✅
+
+Week 4 (完成)
+15  Tool Definition & Executor            ✅
+16  Agent Loop                            ✅
+
+Week 5 (进行中) — AI 评估体系（从构建转向测试）
+17  LLM-as-Judge                          ← 下一步
+18  Eval Metrics
+19  RAG Quality Testing
+
+Week 6 — 高级 AI 测试
+20  Agent Behavior Testing
+21  Model Regression & Drift Detection
+22  AI Testing Portfolio
+
+Week 7 — 工程化 + 面试
+23  CI/CD for AI Testing
+24  Mock Interview + Portfolio Polish
 ```
 
-## 测试：79 passed, ~19s
+## 测试：108 passed, ~2s
 
 ## 当前 Provider 配置
 
@@ -96,7 +122,8 @@ Week 3 (进行中)
 bootcamp/ 目录，序号命名：
 - 01~07: Week 1
 - 08~10: Week 2
-- 11~12: Week 3 (进行中)
+- 11~14: Week 3
+- 15~16: Week 4 (进行中)
 - qa-log.md: 所有 Q&A 记录
 
 ## 用户偏好
@@ -105,3 +132,5 @@ bootcamp/ 目录，序号命名：
 - 教材风格: 15% 理论 + 85% 实践，不教基础 Python/Git/pytest
 - 每课格式: Objective → Architecture → Implementation → Tech Lead Review → AI QA → Interview → Git Commit
 - 每次新对话开始前先读 qa-log.md 了解近期学习脉络
+- **目标岗位：AI QA Engineer / AI SDET（欧美外企），非 AI 工程师**
+- **课程重点：Week 5 起从"构建系统"转向"测试系统"，Eval 模块是核心**
