@@ -5,7 +5,7 @@ from __future__ import annotations
 from phoenix.llm.types import LLMRequest, LLMResponse, Message, Role
 from phoenix.rag.base import EmbeddingProvider
 from phoenix.rag.chunker import Chunker
-from phoenix.rag.store import VectorStore
+from phoenix.rag.store import SearchResult, VectorStore
 
 RAG_SYSTEM_PROMPT = """\
 Answer the user's question based on the following retrieved context.
@@ -50,12 +50,18 @@ class RAGPipeline:
         ]
         return self.store.add(result.embeddings, metadatas)
 
-    def query(self, question: str, top_k: int = 5) -> LLMResponse:
-        """Answer a question using retrieved context."""
+    def retrieve(self, question: str, top_k: int = 5) -> list[SearchResult]:
+        """Search for relevant chunks without calling the LLM.
+
+        Returns search results with metadata — useful for testing and debugging.
+        """
         result = self.embedder.embed(question)
         query_vector = result.embeddings[0].vector
+        return self.store.search(query_vector, top_k=top_k)
 
-        search_results = self.store.search(query_vector, top_k=top_k)
+    def query(self, question: str, top_k: int = 5) -> LLMResponse:
+        """Answer a question using retrieved context."""
+        search_results = self.retrieve(question, top_k=top_k)
 
         if not search_results:
             request = LLMRequest(
