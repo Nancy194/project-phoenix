@@ -87,19 +87,19 @@ Week 4 (完成)
 15  Tool Definition & Executor            ✅
 16  Agent Loop                            ✅
 
-Week 5 (进行中) — AI 评估体系（从构建转向测试）
-17  LLM-as-Judge                          ← 下一步
-18  Eval Metrics
-19  RAG Quality Testing
+Week 5 (完成) — AI 评估体系
+17  LLM-as-Judge                          ✅
+18  Eval Metrics                          ✅
+19  RAG Quality Testing                   ✅
 
-Week 6 — 高级 AI 测试
-20  Agent Behavior Testing
-21  Model Regression & Drift Detection
-22  AI Testing Portfolio
+Week 6 (完成)
+20  Agent Behavior Testing                ✅
+21  Failure Diagnosis                     ✅
+22  AI Testing Portfolio                  ✅
+23  CI/CD for AI Testing                  ✅
+24  Mock Interview                        ✅
 
-Week 7 — 工程化 + 面试
-23  CI/CD for AI Testing
-24  Mock Interview + Portfolio Polish
+🎉 Project Phoenix Bootcamp 全部完成
 ```
 
 ## 测试：108 passed, ~2s
